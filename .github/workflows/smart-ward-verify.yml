@@ -31,6 +31,12 @@ jobs:
           test -f "$ZIP" || { echo "::error::Upload the protected Phase 3 ZIP to the repository root first."; exit 1; }
           echo "0cb9909b4104e976ce9a117a65a9991441de066e812a8f201d4ab9c29d9e431d  $ZIP" | sha256sum -c -
 
+      - name: Extract protected checkpoint
+        run: |
+          mkdir -p source
+          unzip -q smart-ward-phase-3-identity-authorization-audit-r1.zip -d source
+          test -f source/smartward/requirements-dev.txt
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -42,12 +48,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      - name: Extract protected checkpoint
-        run: |
-          mkdir -p source
-          unzip -q smart-ward-phase-3-identity-authorization-audit-r1.zip -d source
-          test -f source/smartward/requirements-dev.txt
 
       - name: Install declared dependencies
         working-directory: source/smartward
