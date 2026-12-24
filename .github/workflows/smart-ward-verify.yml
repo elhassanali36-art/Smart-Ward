@@ -1,0 +1,84 @@
+name: Smart Ward Phase 3 verification
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "smart-ward-phase-3-identity-authorization-audit-r1.zip"
+      - ".github/workflows/smart-ward-verify.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smart-ward-phase3-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Backend, security, browser and mutation checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify protected source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="smart-ward-phase-3-identity-authorization-audit-r1.zip"
+          test -f "$ZIP" || { echo "::error::Upload the protected Phase 3 ZIP to the repository root first."; exit 1; }
+          echo "0cb9909b4104e976ce9a117a65a9991441de066e812a8f201d4ab9c29d9e431d  $ZIP" | sha256sum -c -
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: source/smartward/requirements-dev.txt
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Extract protected checkpoint
+        run: |
+          mkdir -p source
+          unzip -q smart-ward-phase-3-identity-authorization-audit-r1.zip -d source
+          test -f source/smartward/requirements-dev.txt
+
+      - name: Install declared dependencies
+        working-directory: source/smartward
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Static syntax checks
+        working-directory: source/smartward
+        run: |
+          python -m compileall -q smartward tests
+          for file in static/*.js; do node --check "$file"; done
+
+      - name: Backend and security regression suites
+        working-directory: source/smartward
+        run: |
+          python -m tests.test_workflow
+          python -m tests.test_security_regression
+          python -m tests.test_account_init
+          python -m tests.test_identity_protection
+          python -m tests.test_authorization
+          python -m tests.test_access_audit
+          python -m tests.test_sec12_attack
+
+      - name: Browser verification
+        working-directory: source/smartward
+        run: |
+          python tests/ui_phase3.py
+          python tests/ui_smoke.py
+
+      - name: Mutation verification
+        working-directory: source/smartward
+        run: python -m tests.mutation_check
