@@ -5,7 +5,6 @@ on:
   push:
     paths:
       - "smart-ward-phase-3-identity-authorization-audit-r1.zip"
-      - ".github/workflows/smart-ward-verify.yml"
 
 permissions:
   contents: read
